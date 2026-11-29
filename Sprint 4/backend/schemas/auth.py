@@ -33,3 +33,21 @@ class TokenResponse(BaseModel):
     message: str
     token: str
     user: UserOut
+
+
+class GoogleLogin(BaseModel):
+    # The ID token Google's button gives the browser (a signed JWT).
+    credential: str = Field(min_length=1)
+    # Only needed the first time someone signs in with Google, because Google
+    # can't tell us whether they are a job seeker or a recruiter.
+    role: Literal["job_seeker", "recruiter"] | None = None
+
+
+class GoogleAuthResponse(BaseModel):
+    """Either a normal login (token + user), or needs_role=True when the
+    account doesn't exist yet and the frontend must ask for a role first."""
+
+    message: str
+    needs_role: bool = False
+    token: str | None = None
+    user: UserOut | None = None
