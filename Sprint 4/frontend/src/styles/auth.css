@@ -285,6 +285,55 @@
   background: var(--auth-surface-hover);
 }
 
+/* "or" line between the email form and Google sign-in */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 12px;
+  color: var(--auth-text-muted);
+  font-size: 12px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--auth-border);
+}
+
+/* Google draws its own button in an iframe; we only center it. */
+.auth-google-btn-wrap {
+  display: flex;
+  justify-content: center;
+  min-height: 40px;
+}
+
+.auth-google-btn-wrap[aria-busy="true"] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.auth-google-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Shown to a first-time Google user to pick job seeker or recruiter */
+.auth-google-role {
+  text-align: center;
+}
+
+.auth-google-role-buttons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.auth-google-role-buttons .auth-submit-btn {
+  margin-top: 0;
+}
+
 .auth-bottom-text {
   text-align: center;
   font-size: 13px;

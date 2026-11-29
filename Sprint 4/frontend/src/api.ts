@@ -105,6 +105,24 @@ export function loginUser(payload: LoginPayload): Promise<TokenResponse> {
   });
 }
 
+// Matches schemas/auth.py's GoogleAuthResponse. Either a normal login
+// (token + user), or needs_role=true for a first-time Google user, in which
+// case we ask "job seeker or recruiter?" and call googleSignIn again with it.
+export interface GoogleAuthResponse {
+  message: string;
+  needs_role: boolean;
+  token: string | null;
+  user: User | null;
+}
+
+// `credential` is the ID token Google's button gives us; the backend verifies it.
+export function googleSignIn(credential: string, role?: Role): Promise<GoogleAuthResponse> {
+  return request<GoogleAuthResponse>("/auth/google", {
+    method: "POST",
+    body: JSON.stringify(role ? { credential, role } : { credential }),
+  });
+}
+
 export function getProfile(token: string): Promise<User> {
   return request<User>("/profile", {
     headers: { Authorization: `Bearer ${token}` },

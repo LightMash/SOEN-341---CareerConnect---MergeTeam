@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { registerUser, type User, type RegisterPayload, type Role } from "../api";
 import ThemeToggle from "./ThemeToggle";
+import GoogleSignIn from "./GoogleSignIn";
 import "../styles/auth.css";
 
 interface RegisterProps {
@@ -165,9 +166,8 @@ export default function Register({ onSuccess }: RegisterProps) {
           </button>
         </form>
 
-        <button type="button" className="auth-google-btn">
-          Sign in with Google (To be implemented)
-        </button>
+        <div className="auth-divider"><span>or</span></div>
+        <GoogleSignIn onSuccess={onSuccess} role={form.role} />
 
         <p className="auth-bottom-text">
           Already have an account? <Link to="/login">Log in</Link>

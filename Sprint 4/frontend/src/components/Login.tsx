@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { loginUser, type User, type LoginPayload } from "../api";
 import ThemeToggle from "./ThemeToggle";
+import GoogleSignIn from "./GoogleSignIn";
 import "../styles/auth.css";
 
 // Props this component accepts. onSuccess is optional (the `?`) — App.jsx
@@ -159,9 +160,8 @@ export default function Login({ onSuccess }: LoginProps) {
           </button>
         </form>
 
-        <button type="button" className="auth-google-btn">
-          Sign in with Google (To be implemented)
-        </button>
+        <div className="auth-divider"><span>or</span></div>
+        <GoogleSignIn onSuccess={onSuccess} remember={remember} />
 
         <p className="auth-bottom-text">
           Don't have an account? <Link to="/register">Sign up</Link>
