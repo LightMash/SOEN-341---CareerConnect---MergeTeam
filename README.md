@@ -9,8 +9,25 @@ Job seekers typically spread their job search across multiple disconnected tools
 ## Proposed solution
 CareerConnect centralizes the entire job-search workflow in one platform: a single account lets a job seeker manage their profile and resumes, search and filter job postings, submit applications, and track each application's status (Applied, Interview, Offered, Rejected) from one dashboard. Recruiters get a straightforward way to post and manage job listings. On top of this core workflow, CareerConnect layers Generative-AI-assisted features — resume/job matching, and the original features described below — to reduce the manual effort involved in finding the right job and applying to it.
 
+
 ## Project overview
-CareerConnect is a full-stack web application that brings a job seeker's entire search into one place and gives recruiters a simple way to reach candidates. The React 19 + TypeScript front end (built with Vite) talks to a FastAPI back end through a typed REST API, and all data is stored in PostgreSQL, with the shared development database hosted on Supabase. Users register as either a job seeker or a recruiter and sign in with stateless, 24-hour JWT tokens, while passwords are stored only as bcrypt hashes. Job seekers can build a professional profile (headline, skills, education, experience, links and a profile photo) that shows a live completeness score, and can upload, replace, download, delete and mark a primary PDF or DOCX resume, with strict type, size and ownership checks on every file. The back end is organised one feature per folder (models, schemas and routers), so teammates can add job search, application tracking and the recruiter dashboard without touching each other's code. Quality is protected by an automated test suite and a GitHub Actions pipeline that runs on every pull request into `main`, and the project also plans Generative-AI features such as resume feedback and job matching.
+CareerConnect is a full-stack web application that brings a job seeker's entire search into one place and gives recruiters a simple way to post jobs and review candidates. The React 19 + TypeScript front end (Vite) talks to a FastAPI back end through a REST API, and all data is stored in PostgreSQL (the shared development database is hosted on Supabase).
+
+**Architecture:** a client-server system with a layered back end. The React single-page app calls the FastAPI API; each request flows through `routers/` (HTTP + auth), `services/` (business logic, AI and Google integrations), and `models/` + `database.py` (SQLAlchemy persistence), with Pydantic `schemas/` validating input and output. The qualification-matching engine lives in `backend/matching/` as a self-contained module (parsing, rules, scoring).
+
+**Security:** stateless 24-hour JWTs, bcrypt-hashed passwords, optional Google sign-in, and strict type, size and ownership checks on uploaded files.
+
+## Implemented features (Sprint 4)
+- **Accounts:** registration and login for job seekers and recruiters, plus **Sign in with Google**.
+- **Profile:** headline, skills, education, experience, links and photo, with a live completeness score.
+- **Resume management:** upload, replace, download, delete and mark a primary PDF/DOCX resume.
+- **Job postings (recruiters):** create, edit and manage listings with structured requirements.
+- **Job search and filtering** for job seekers, including a "qualified only" filter.
+- **Applications and tracking:** apply to jobs and follow status (Applied, Interview, Offered, Rejected) from a dashboard; recruiters review applicants.
+- **Notifications** for application and status events.
+- **AI resume/job matching:** resumes are parsed into qualifications and compared with each listing's requirements to show a per-listing standing.
+- **AI resume feedback:** Gemini-powered suggestions on an uploaded resume.
+- **AI study partner:** when a requirement is missing, points the user to legitimate resources for obtaining it.
 
 ## Team members
 - Diego / dc905
@@ -19,38 +36,40 @@ CareerConnect is a full-stack web application that brings a job seeker's entire 
 - Ismail / icherfa
 - Mamadou / LightMash
 
+
 ## Technologies
-**Backend:** Python, FastAPI, SQLAlchemy (ORM), Pydantic v2, PostgreSQL (hosted on Supabase), `python-jose` (JWT auth), `bcrypt` (password hashing), Uvicorn (dev server).
+**Backend:** Python, FastAPI, SQLAlchemy, Pydantic v2, PostgreSQL (Supabase for development), `pg8000`, `python-jose` (JWT), `bcrypt`, `google-auth` (Google sign-in), `google-genai` (Gemini), `pypdf` and `python-docx` (resume parsing), Uvicorn.
 
-**Frontend:** React 19, TypeScript, Vite, React Router v7, native `fetch` for API calls.
+**Frontend:** React 19, TypeScript, Vite, React Router v7, `@react-oauth/google`, Vitest.
 
+**Quality tooling:** pytest, ESLint, ruff, bandit, GitHub Actions.
 
 ## Setup instructions
 
-**Prerequisites:** Python 3, Node.js/npm, and Git installed. You'll also need the shared Supabase `DATABASE_URL` from a teammate.
+**Prerequisites:** Python 3, Node.js/npm, and Git. You also need the shared Supabase `DATABASE_URL` from a teammate (and the Google client ID / Gemini API key if you want those features).
 
-1. Clone the repository
-
-2. Run the setup script (one-time, or after pulling changes to requirements.txt/package.json):
+1. Clone the repository.
+2. Run the setup script (one-time, or after pulling changes to `requirements.txt`/`package.json`):
 ```bash
-   cd "Sprint 3"
-   ./setup.sh
+cd "Sprint 4"
+./setup.sh
 ```
-3. Fill in `backend/.env` with the shared Supabase `DATABASE_URL` if setup.sh flagged it as missing.
+3. Fill in `backend/.env` with the shared `DATABASE_URL` (and any other keys) if `setup.sh` flagged them as missing.
 4. Run both servers:
 ```bash
-    cd "Sprint 3"
-   ./run.sh
+cd "Sprint 4"
+./run.sh
 ```
-4. Once both servers are running, open the URL Vite prints in the terminal (usually `http://localhost:5173`).
+5. The API runs on `http://localhost:5000` (docs at `/docs`). Open the URL Vite prints (usually `http://localhost:5173`).
 
 ## Testing and Continuous Integration
-Every push to `main` and every pull request into `main` automatically triggers the **CI pipeline** defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Nobody has to run anything by hand: the results appear as green/red checks on the pull request.
+Every push to `main` and every pull request into `main` triggers the **CI pipeline** in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Results appear as checks on the pull request.
 
 | Job | What it does |
 | --- | --- |
-| **Backend tests (pytest)** | Starts a throwaway PostgreSQL 16 database and runs the automated tests in `Sprint 3/backend/tests/` (login/registration, resume management, profile, job postings and search, applications and status tracking). |
+| **Backend tests (pytest)** | Starts a throwaway PostgreSQL 16 database and runs the tests in `Sprint 4/backend/tests/` (auth, Google sign-in, resumes, profile, jobs and search, applications, notifications, matching, AI features). |
 | **Frontend (lint + build)** | Installs dependencies with `npm ci`, then runs ESLint and a production Vite build. |
+| **Static analysis** | Runs **ruff** and **bandit** on the back end and **ESLint** on the front end, and uploads the raw JSON reports as the `static-analysis-reports` artifact. |
 
 ### Running the backend tests locally
 The tests create many fake users, so they **refuse to run against anything except a local database** (never the shared Supabase one). Start a disposable Postgres with Docker, then run pytest:
@@ -58,52 +77,52 @@ The tests create many fake users, so they **refuse to run against anything excep
 docker run -d --name cc-test-db -p 5432:5432 \
   -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=careerconnect_test postgres:16
 
-cd "Sprint 3/backend"
+cd "Sprint 4/backend"
 pip install -r requirements.txt -r requirements-dev.txt   # use your venv
 DATABASE_URL=postgresql+pg8000://postgres:postgres@localhost:5432/careerconnect_test pytest -v
 ```
-Stop the database afterwards with `docker rm -f cc-test-db`.
+Stop the database afterwards with `docker rm -f cc-test-db`. Front-end tests: `cd "Sprint 4/frontend" && npm test`.
 
 ### Adding tests for a new feature
-1. Create `Sprint 3/backend/tests/test_<feature>.py`.
-2. Write functions named `test_...` and ask for the shared helpers by name: `client` (calls the API), `user` (a logged-in job seeker), `make_user(role=...)` (create more users). See `tests/conftest.py` and `tests/test_resume.py` for examples.
-3. Open a pull request. CI picks up the new file automatically; the workflow file does not need to change.
+1. Create `Sprint 4/backend/tests/test_<feature>.py`.
+2. Write functions named `test_...` and ask for the shared helpers by name: `client`, `user` (a logged-in job seeker), `make_user(role=...)`. See `tests/conftest.py` and `tests/test_resume.py`.
+3. Open a pull request. CI picks up the new file automatically.
 
-## Proposed features
-Core functionality required for the platform to work as a job-search and application-tracking tool:
+## Static analysis
+We use **ruff** (lint, bugbear, security, complexity), **bandit** (security) and **ESLint** (front end), configured in `Sprint 4/backend/ruff.toml`, `Sprint 4/backend/.bandit` and the frontend ESLint config.
 
-- User registration, authentication, and profile management
-- Resume upload and management
-- Job posting management for recruiters
-- Job search and filtering
-- Job application submission
-- Application status tracking (Applied, Interview, Offered, Rejected)
-- Application history dashboard
-- Notifications and reminders for application deadlines
-- Saved jobs and favourites
+Findings are documented in [`Sprint 4/docs/static-analysis/`](Sprint%204/docs/static-analysis/README.md):
+- `baseline/` holds the raw tool output from the first run.
+- `report-01-baseline.md` lists every finding with its status (Fixed, Accepted with a reason, or Open) and, for fixes, the commit that resolved it.
+- `accepted.json` records intentionally accepted findings and why.
 
-## Original features
-Beyond the core platform, the team is proposing the following Generative-AI-assisted and original features:
+To run the tools locally:
+```bash
+cd "Sprint 4/backend"  && ruff check . && bandit -r . -c .bandit -ll
+cd "Sprint 4/frontend" && npm run lint
+```
+To regenerate a report from new raw output: `python "Sprint 4/scripts/make_report.py" --help`.
 
-### 1. AI Job Study Partner *(up to change)*
-The intent behind this feature: when a listing shows a qualification a user doesn't have, give them a concrete next step rather than a dead end. The current working proposal is **not** a tutoring/study feature, but a **pathfinding** feature — clicking a missing (red) qualification would either:
+## Feature roadmap
+Original proposal for the platform, with current status:
 
-- open a search for how to obtain that qualification, or
-- use the ai to surface a legitimate, local resource (e.g., linking a Quebec resident to the relevant school or government certification page for a specific requirement).
-
-Possibility: whether it should attempt to "teach" missing skills directly, or stay in scope as a **router to existing, official resources** (courses, certifications, licenses, government sites). Formal certifications and licenses are outside what an AI can credibly issue, so the current lean is toward the latter — it would points users to the simplest legitimate path, rather than trying to replace the institutions that grant the qualification.
-
-### 2. AI Resume/Job Matching
-Rupert scans uploaded CVs and job listings, extracts qualifications as keywords, and matches job seekers to listings they're eligible for. This match is what powers the default filtered homepage.
-
-### 3. Sign-in with Other Social Media
-OAuth-based sign-in (e.g., Google, LinkedIn, etc.) as an alternative to traditional email/password registration.
-
-### 4. Forgotten Password Mechanic
-Standard secure password-reset flow (email verification, reset link/token, expiry handling).
-
-### 5. AI Cover Letter Generator
-Rupert automatically writes a tailored cover letter for each job application, using the user's resume and the specific listing's content — reducing one of the most repetitive and time-consuming parts of applying to jobs.
+| Feature | Status |
+| --- | --- |
+| Registration, authentication, profile management | Done |
+| Resume upload and management | Done |
+| Job posting management for recruiters | Done |
+| Job search and filtering | Done |
+| Job application submission and status tracking | Done |
+| Application history dashboard | Done |
+| Notifications | Done |
+| AI resume/job matching ("Rupert") | Done |
+| AI resume feedback | Done |
+| AI job study partner (pathfinding to resources for missing qualifications) | Done |
+| Sign in with Google | Done |
+| Saved jobs and favourites | Done |
+| Forgotten password flow | Done |
+| AI cover letter generator | Done |
+| Sign-in with other providers (e.g. Google) | Done |
 
 ## GitHub repository
 https://github.com/LightMash/SOEN-341---CareerConnect---MergeTeam
