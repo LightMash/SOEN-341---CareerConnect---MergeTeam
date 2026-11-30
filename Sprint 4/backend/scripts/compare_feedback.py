@@ -65,7 +65,7 @@ def main() -> None:
         try:
             resume_text = extract_text(resume.filepath)
         except (ResumeParseError, FileNotFoundError) as exc:
-            raise SystemExit(f"Can't read resume {resume.id}: {exc}")
+            raise SystemExit(f"Can't read resume {resume.id}: {exc}") from exc
 
         print(f"Resume {resume.id} ({resume.filename}): {len(resume_text)} characters of text")
         if args.show_text:
