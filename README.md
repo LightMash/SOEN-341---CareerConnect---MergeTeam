@@ -119,10 +119,10 @@ Original proposal for the platform, with current status:
 | AI resume feedback | Done |
 | AI job study partner (pathfinding to resources for missing qualifications) | Done |
 | Sign in with Google | Done |
-| Saved jobs and favourites | Not implemented |
-| Forgotten password flow | Not implemented |
-| AI cover letter generator | Not implemented |
-| Sign-in with other providers (e.g. LinkedIn) | Not implemented |
+| Saved jobs and favourites | Done |
+| Forgotten password flow | Done |
+| AI cover letter generator | Done |
+| Sign-in with other providers (e.g. Google) | Done |
 
 ## GitHub repository
 https://github.com/LightMash/SOEN-341---CareerConnect---MergeTeam
