@@ -81,6 +81,58 @@ def _value(seeker_score: int, others: list[int], top: int, use_percentile: bool)
     return round(seeker_score / top, 2)
 
 
+def _missing_required(mine: Evaluation) -> list[dict]:
+    """The required items the seeker is missing (or only possibly has)."""
+    return [
+        {"key": i.key, "name": i.name, "status": i.status, "possible_name": i.possible_name}
+        for i in mine.items
+        if i.is_required and i.status in (MISSING, POSSIBLE)
+    ]
+
+
+def _breakdown_row(
+    req: Requirement, has: bool, qualified_others: list[Evaluation], n: int, use_percentile: bool
+) -> dict:
+    """One breakdown row for a bonus requirement."""
+    row = {"key": req.qual.key, "name": req.qual.name, "weight": req.weight, "has": has,
+           "share": None, "highlight": None}
+    if not use_percentile:
+        return row
+    holders = 1 if has else 0
+    holders += sum(
+        1 for e in qualified_others
+        if any(i.key == req.qual.key and i.status == MET for i in e.items)
+    )
+    share = holders / n
+    row["share"] = round(share, 2)
+    if has and share <= SETS_APART_MAX_SHARE:
+        row["highlight"] = "Sets you apart"
+    elif not has and share >= MOST_HAVE_MIN_SHARE:
+        row["highlight"] = "Most applicants have this"
+    return row
+
+
+def _suggestions(
+    requirements, my_items, seeker_quals, implies, other_scores, top, use_percentile, current
+) -> list[dict]:
+    """What each missing bonus would do to the result, best first."""
+    options = []
+    for req in requirements:
+        if req.is_required or my_items[req.qual.key].status not in (BONUS_MISSING, POSSIBLE):
+            continue
+        new_score = score(evaluate(requirements, seeker_quals + [req.qual], implies))
+        new_value = _value(new_score, other_scores, top, use_percentile)
+        options.append({
+            "key": req.qual.key,
+            "name": req.qual.name,
+            "current": current,
+            "new": new_value,
+            "improvement": round(new_value - current, 2),
+        })
+    options.sort(key=lambda o: (-o["improvement"], o["name"]))
+    return options[:MAX_SUGGESTIONS]
+
+
 def compute_standing(
     requirements: list[Requirement],
     seeker_quals: list[Qual],
@@ -125,11 +177,7 @@ def compute_standing(
 
     if not mine.qualified:
         result["status"] = "not_qualified"
-        result["missing"] = [
-            {"key": i.key, "name": i.name, "status": i.status, "possible_name": i.possible_name}
-            for i in mine.items
-            if i.is_required and i.status in (MISSING, POSSIBLE)
-        ]
+        result["missing"] = _missing_required(mine)
         return result
 
     top = max_score(requirements)
@@ -162,36 +210,10 @@ def compute_standing(
         if req.is_required:
             continue
         has = my_items[req.qual.key].status == MET
-        row = {"key": req.qual.key, "name": req.qual.name, "weight": req.weight, "has": has,
-               "share": None, "highlight": None}
-        if use_percentile:
-            holders = 1 if has else 0
-            holders += sum(
-                1 for e in qualified_others
-                if any(i.key == req.qual.key and i.status == MET for i in e.items)
-            )
-            share = holders / n
-            row["share"] = round(share, 2)
-            if has and share <= SETS_APART_MAX_SHARE:
-                row["highlight"] = "Sets you apart"
-            elif not has and share >= MOST_HAVE_MIN_SHARE:
-                row["highlight"] = "Most applicants have this"
-        result["breakdown"].append(row)
+        result["breakdown"].append(_breakdown_row(req, has, qualified_others, n, use_percentile))
 
     # Suggestions: what each missing bonus would do to the result.
-    options = []
-    for req in requirements:
-        if req.is_required or my_items[req.qual.key].status not in (BONUS_MISSING, POSSIBLE):
-            continue
-        new_score = score(evaluate(requirements, seeker_quals + [req.qual], implies))
-        new_value = _value(new_score, other_scores, top, use_percentile)
-        options.append({
-            "key": req.qual.key,
-            "name": req.qual.name,
-            "current": current,
-            "new": new_value,
-            "improvement": round(new_value - current, 2),
-        })
-    options.sort(key=lambda o: (-o["improvement"], o["name"]))
-    result["suggestions"] = options[:MAX_SUGGESTIONS]
+    result["suggestions"] = _suggestions(
+        requirements, my_items, seeker_quals, implies, other_scores, top, use_percentile, current
+    )
     return result

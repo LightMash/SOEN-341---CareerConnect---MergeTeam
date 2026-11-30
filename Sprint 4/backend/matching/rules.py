@@ -70,15 +70,13 @@ def satisfies(have: Qual, need: Qual, implies: set[tuple[str, str]]) -> bool:
         return True
     if (have.key, need.key) in implies:
         return True
-    if (
+    return (
         have.category == need.category
         and have.rank is not None
         and need.rank is not None
         and have.rank >= need.rank
         and (need.field is None or have.field == need.field)
-    ):
-        return True
-    return False
+    )
 
 
 def _possible_match(need: Qual, seeker_quals: list[Qual]) -> Qual | None:

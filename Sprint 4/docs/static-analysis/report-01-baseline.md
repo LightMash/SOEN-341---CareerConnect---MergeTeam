@@ -142,7 +142,7 @@ Type/severity mapping: bandit = Vulnerability (bandit's own severity); ruff `S` 
 | 118 | ruff | E402 | backend/app.py:23 | Low | Smell | Module level import not at top of file | Accepted | Intentional: load_dotenv() must run before the imports so database.py can read .env. Ignored for app.py in ruff.toml. |
 | 119 | ruff | E402 | backend/app.py:24 | Low | Smell | Module level import not at top of file | Accepted | Intentional: load_dotenv() must run before the imports so database.py can read .env. Ignored for app.py in ruff.toml. |
 | 120 | ruff | E402 | backend/app.py:25 | Low | Smell | Module level import not at top of file | Accepted | Intentional: load_dotenv() must run before the imports so database.py can read .env. Ignored for app.py in ruff.toml. |
-| 121 | ruff | E501 | backend/matching/demo_data.py:6 | Low | Smell | Line too long (126 > 120) | Open |  |
-| 122 | ruff | E501 | backend/matching/demo_data.py:7 | Low | Smell | Line too long (134 > 120) | Open |  |
-| 123 | ruff | E501 | backend/matching/migrate.py:5 | Low | Smell | Line too long (124 > 120) | Open |  |
+| 121 | ruff | E501 | backend/matching/demo_data.py:6 | Low | Smell | Line too long (126 > 120) | Fixed | `<hash>` |
+| 122 | ruff | E501 | backend/matching/demo_data.py:7 | Low | Smell | Line too long (134 > 120) | Fixed | `<hash>` |
+| 123 | ruff | E501 | backend/matching/migrate.py:5 | Low | Smell | Line too long (124 > 120) | Fixed | `<hash>` |
 | 124 | ruff | SIM103 | backend/matching/rules.py:73 | Low | Smell | Return the condition directly | Open |  |
