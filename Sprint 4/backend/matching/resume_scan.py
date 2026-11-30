@@ -249,6 +249,40 @@ def _degrees_on_line(line: str, catalog: Catalog, pats: _Patterns) -> list[str]:
     return keys
 
 
+def _record(found: dict[str, Candidate], qual: Qual, state: str, snippet: str) -> None:
+    """Add a candidate, or upgrade an "in progress" one that is now found."""
+    current = found.get(qual.key)
+    if current is None:
+        found[qual.key] = Candidate(qual.key, qual.name, qual.category, "scan", state, None, snippet)
+    elif current.state == IN_PROGRESS and state == FOUND:
+        current.state, current.snippet = FOUND, snippet
+
+
+def _record_degrees(found, line, norm, catalog, pats, current_year) -> None:
+    """Record the degrees written on one line of the Education section."""
+    degree_keys = _degrees_on_line(line, catalog, pats)
+    if not degree_keys:
+        return
+    state = IN_PROGRESS if _is_in_progress(norm, line, current_year) else FOUND
+    for key in degree_keys:
+        qual = catalog.get(key)
+        if qual:
+            _record(found, qual, state, line)
+
+
+def _keyword_matches(pats, section: str, norm: str, keep: str) -> list:
+    """(span, qualification) for every catalog name found on one line."""
+    matches = []
+    for qual, pat, case_sensitive in pats.entries:
+        if not case_sensitive:
+            matches += [(m.span(), qual) for m in pat.finditer(norm)]
+        elif section == "skills":
+            # Short / ambiguous names ("Go", "R", "Excel") only count in a
+            # Skills section, written with the right capitals.
+            matches += [(m.span(), qual) for m in pat.finditer(keep)]
+    return matches
+
+
 def scan(text: str, catalog: Catalog, current_year: int | None = None) -> list[Candidate]:
     """Keyword scan of resume text against the catalog. Deterministic."""
     if current_year is None:
@@ -259,39 +293,17 @@ def scan(text: str, catalog: Catalog, current_year: int | None = None) -> list[C
 
     found: dict[str, Candidate] = {}
 
-    def add(qual: Qual, state: str, snippet: str):
-        current = found.get(qual.key)
-        if current is None:
-            found[qual.key] = Candidate(qual.key, qual.name, qual.category, "scan", state, None, snippet)
-        elif current.state == IN_PROGRESS and state == FOUND:
-            current.state, current.snippet = FOUND, snippet
-
     for section, line in lines:
         norm = normalize(line)
         keep = normalize(line, keep_case=True)
 
         if section == "education" or not has_education:
-            degree_keys = _degrees_on_line(line, catalog, pats)
-            if degree_keys:
-                state = IN_PROGRESS if _is_in_progress(norm, line, current_year) else FOUND
-                for key in degree_keys:
-                    qual = catalog.get(key)
-                    if qual:
-                        add(qual, state, line)
+            _record_degrees(found, line, norm, catalog, pats, current_year)
 
-        matches = []
-        for qual, pat, case_sensitive in pats.entries:
-            if case_sensitive:
-                # Short / ambiguous names ("Go", "R", "Excel") only count in a
-                # Skills section, written with the right capitals.
-                if section == "skills":
-                    matches += [(m.span(), qual) for m in pat.finditer(keep)]
-            else:
-                matches += [(m.span(), qual) for m in pat.finditer(norm)]
         # The longest match wins where two overlap: "AWS Certified Cloud
         # Practitioner" is the certification, not also the "AWS" skill.
-        for _, qual in _longest_non_overlapping(matches):
-            add(qual, FOUND, line)
+        for _, qual in _longest_non_overlapping(_keyword_matches(pats, section, norm, keep)):
+            _record(found, qual, FOUND, line)
 
     return list(found.values())
 
