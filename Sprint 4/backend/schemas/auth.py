@@ -1,6 +1,7 @@
 """
 Owner: Auth feature (registration/login).
-Pydantic request/response shapes for /api/register, /api/login, /api/profile.
+Pydantic request/response shapes for /api/register, /api/login, /api/profile, /api/auth/google,
+/api/auth/password-reset/request, /api/auth/password-reset/confirm
 """
 
 from pydantic import BaseModel, EmailStr, Field
@@ -51,3 +52,17 @@ class GoogleAuthResponse(BaseModel):
     needs_role: bool = False
     token: str | None = None
     user: UserOut | None = None
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=r"^\d{6}$") # Regex: exactly 6 digits
+    new_password: str = Field(min_length=8, max_length=72)
+
+
+class MessageResponse(BaseModel):
+    message: str

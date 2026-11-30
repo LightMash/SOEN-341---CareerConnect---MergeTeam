@@ -3,19 +3,29 @@ Owner: Auth feature (registration/login).
 """
 
 import secrets
+import datetime
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import User
-from schemas import UserCreate, UserLogin, TokenResponse, UserOut, GoogleLogin, GoogleAuthResponse
+from models import User, PasswordResetCode
+from schemas import ( 
+    UserCreate, UserLogin, TokenResponse, UserOut, GoogleLogin, GoogleAuthResponse,
+    PasswordResetRequest, PasswordResetConfirm, MessageResponse
+)
 from security import hash_password, verify_password, create_access_token, decode_access_token
-from services import google_auth
+from services import google_auth, email_service
 
 router = APIRouter()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/login")
+logger = logging.getLogger(__name__)
+
+MAX_RESET_ATTEMPTS = 5
+RESET_REQUEST_MESSAGE = "If an account with that email exists, a reset code will be sent. Check your spam folder."
+INVALID_CODE_DETAIL = "Invalid or expired reset code"
 
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
@@ -102,3 +112,87 @@ def google_sign_in(payload: GoogleLogin, db: Session = Depends(get_db)):
 @router.get("/profile", response_model=UserOut)
 def profile(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.post("/auth/password-reset/request", response_model=MessageResponse)
+def request_password_reset(payload: PasswordResetRequest, db: Session = Depends(get_db)):
+    """Send a 6-digit reset code by email.
+
+    Returns the same message whether or not the email has an account, so this
+    endpoint can't be used to check which emails are registered.
+    """
+    email = payload.email.lower()
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        return {"message": RESET_REQUEST_MESSAGE}
+
+    # Only the newest code should work, so retire any older unused ones
+    db.query(PasswordResetCode).filter(
+        PasswordResetCode.user_id == user.id,
+        PasswordResetCode.used.is_(False),
+    ).update({"used": True})
+
+    code = email_service.generate_reset_code()
+    now = datetime.datetime.utcnow()
+    reset = PasswordResetCode(
+        user_id=user.id,
+        code_hash=hash_password(code),
+        created_at=now,
+        # Same constant the email text uses, so the stated and real expiry can't drift apart
+        expires_at=now + datetime.timedelta(minutes=email_service.RESET_CODE_TTL_MINUTES),
+    )
+    db.add(reset)
+    # Commit before sending: if the commit failed after a send, the user would get a code that doesn't work
+    db.commit()
+
+    try:
+        # Without SMTP_* in .env this prints the code to the uvicorn console instead
+        email_service.send_reset_code(email, code)
+    except email_service.EmailDeliveryError as err:
+        # The user never received this code, so don't leave it valid in the DB
+        reset.used = True
+        db.commit()
+        logger.warning("Password reset email to %s failed: %s", email, err)
+        raise HTTPException(
+            status_code=503, detail="Could not send the reset email. Please try again later."
+        ) from None
+
+    return {"message": RESET_REQUEST_MESSAGE}
+
+
+@router.post("/auth/password-reset/confirm", response_model=MessageResponse)
+def confirm_password_reset(payload: PasswordResetConfirm, db: Session = Depends(get_db)):
+    """Check the code and set the new password.
+
+    Every failure (unknown email, wrong/expired/used code, too many attempts)
+    gives the same error, so the response doesn't reveal which one it was.
+    """
+    invalid = HTTPException(status_code=400, detail=INVALID_CODE_DETAIL)
+
+    user = db.query(User).filter(User.email == payload.email.lower()).first()
+    if not user:
+        raise invalid
+
+    # Newest unused code for this user (older ones were retired by /request)
+    reset = (
+        db.query(PasswordResetCode)
+        .filter(PasswordResetCode.user_id == user.id, PasswordResetCode.used.is_(False))
+        .order_by(PasswordResetCode.created_at.desc())
+        .first()
+    )
+    if (
+        not reset
+        or reset.expires_at < datetime.datetime.utcnow()
+        or reset.attempts >= MAX_RESET_ATTEMPTS
+    ):
+        raise invalid
+
+    if not verify_password(payload.code, reset.code_hash):
+        reset.attempts += 1
+        db.commit()  # Commit before raising so the failed attempt is actually counted
+        raise invalid
+
+    user.password_hash = hash_password(payload.new_password)
+    reset.used = True
+    db.commit()
+    return {"message": "Password has been reset. You can now log in."}
