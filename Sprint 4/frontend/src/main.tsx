@@ -2,6 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { GoogleOAuthProvider } from '@react-oauth/google'
+import { googleClientId } from './components/GoogleSignIn'
 import { initTheme } from './theme'
 
 initTheme() // follow the saved Light/Dark/System choice (and OS changes)
@@ -12,6 +14,14 @@ initTheme() // follow the saved Light/Dark/System choice (and OS changes)
 // a <div id="root">. It does (Vite's template creates it), so this is safe.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {/* Loads Google's sign-in script once for the whole app. Skipped when no
+        client ID is configured, so the app still runs without Google set up. */}
+    {googleClientId() ? (
+      <GoogleOAuthProvider clientId={googleClientId()}>
+        <App />
+      </GoogleOAuthProvider>
+    ) : (
+      <App />
+    )}
   </StrictMode>,
 )
