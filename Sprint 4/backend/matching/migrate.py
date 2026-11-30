@@ -1,8 +1,9 @@
 """
 Applies migrations/001_matching_tables.sql to a LOCAL database.
 
-Run from Sprint 3/backend:
-    $env:DATABASE_URL='postgresql+pg8000://postgres:postgres@localhost:5432/careerconnect_local'; python -m matching.migrate
+Run from Sprint 4/backend:
+    $env:DATABASE_URL='postgresql+pg8000://postgres:postgres@localhost:5432/careerconnect_local'
+    python -m matching.migrate
 
 The SQL only creates the three new tables (IF NOT EXISTS), so it is safe to
 run more than once. The users and jobs tables must already exist (start the

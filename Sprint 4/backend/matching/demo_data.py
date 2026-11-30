@@ -2,9 +2,11 @@
 Demo data for trying qualification matching and standing on a LOCAL database.
 Refuses to run unless DATABASE_URL points at localhost / 127.0.0.1.
 
-Run from Sprint 3/backend (PowerShell):
-    $env:DATABASE_URL='postgresql+pg8000://postgres:postgres@localhost:5432/careerconnect_local'; python -m matching.demo_data
-    $env:DATABASE_URL='postgresql+pg8000://postgres:postgres@localhost:5432/careerconnect_local'; python -m matching.demo_data --reset
+Run from Sprint 4/backend (PowerShell):
+    $env:DATABASE_URL='postgresql+pg8000://postgres:postgres@localhost:5432/careerconnect_local'
+    python -m matching.demo_data
+    $env:DATABASE_URL='postgresql+pg8000://postgres:postgres@localhost:5432/careerconnect_local'
+    python -m matching.demo_data --reset
 
 Everything it creates is obviously fake: "Demo ..." names and *.demo@example.com
 emails (example.com is reserved for documentation; the app's email check
