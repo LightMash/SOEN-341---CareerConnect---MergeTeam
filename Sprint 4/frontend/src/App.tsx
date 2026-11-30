@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "./components/Login";
 import Register from "./components/Register";
+import ForgotPassword from "./components/ForgotPassword";
 import Dashboard from "./components/Dashboard";
 import { getProfile, type User } from "./api";
 
@@ -80,6 +81,10 @@ function App() {
         <Route
           path="/register"
           element={user ? <Navigate to="/dashboard" replace /> : <Register onSuccess={handleAuthSuccess} />}
+        />
+        <Route
+          path="/forgot-password"
+          element={user ? <Navigate to="/dashboard" replace /> : <ForgotPassword />}
         />
 
         <Route

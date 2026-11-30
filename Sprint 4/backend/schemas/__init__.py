@@ -6,7 +6,10 @@ When you add a new feature's schemas, create its own file in this folder and
 add one import line here.
 """
 
-from .auth import UserCreate, UserLogin, UserOut, TokenResponse, GoogleLogin, GoogleAuthResponse
+from .auth import ( 
+    UserCreate, UserLogin, UserOut, TokenResponse, GoogleLogin, GoogleAuthResponse,
+    PasswordResetRequest, PasswordResetConfirm, MessageResponse
+)
 from .resume import ResumeOut, ResumeUploadResponse
 from .profile import EducationItem, ExperienceItem, ProfileUpdate, ProfileOut
 from .job import JobIn, JobOut
@@ -76,4 +79,7 @@ __all__ = [
     "StudyChatOut",
     "CertificationOut",
     "CertificationsOut",
+    "PasswordResetRequest",
+    "PasswordResetConfirm",
+    "MessageResponse",
 ]
