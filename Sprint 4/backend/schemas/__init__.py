@@ -45,6 +45,8 @@ __all__ = [
     "UserLogin",
     "UserOut",
     "TokenResponse",
+    "GoogleLogin",
+    "GoogleAuthResponse",
     "ResumeOut",
     "ResumeUploadResponse",
     "EducationItem",
