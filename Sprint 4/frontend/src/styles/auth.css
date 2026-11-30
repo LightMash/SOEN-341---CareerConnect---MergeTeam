@@ -356,3 +356,34 @@
   font-size: 13px;
   margin-bottom: 16px;
 }
+
+/* ---- Forgot password page ------------------------------------------- */
+
+/* Reset-code field: large monospace digits, same look as the code box in the
+   reset email (email_service.py _build_html). */
+.auth-code-input {
+  text-align: center;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 6px;
+  text-indent: 6px; /* letter-spacing also adds space after the last digit; this re-centres the text */
+  padding: 12px;
+}
+
+.auth-code-input::placeholder {
+  color: #b5bbcc;
+  font-weight: 400;
+}
+
+/* "Resend in 23s" while the cooldown runs */
+.auth-forgot-link:disabled {
+  color: var(--auth-text-muted);
+  font-weight: 500;
+  cursor: default;
+}
+
+/* Colours the success checkmark that replaces the dot in the icon square */
+.auth-icon svg {
+  color: var(--auth-primary);
+}

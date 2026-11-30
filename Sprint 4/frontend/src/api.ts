@@ -129,6 +129,30 @@ export function getProfile(token: string): Promise<User> {
   });
 }
 
+// --- Password reset (US-14) ------------------------------------------
+
+// Matches schemas/auth.py MessageResponse
+export interface MessageResponse {
+  message: string
+}
+
+// Always return same message whether email is valid or not
+export function RequestPasswordReset(email: string): Promise<MessageResponse> {
+  return request<MessageResponse>("/auth/password-reset/request", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+// Throw 400 error if code is expired/wrong/used/blocked
+export function confirmPasswordReset(email: string, code: string, new_password: string): Promise<MessageResponse> {
+  return request<MessageResponse>("/auth/password-reset/confirm", {
+    method: "POST",
+    body: JSON.stringify({ email, code, new_password }),
+  });
+}
+
+
 // --- Resume upload feature -------------------------------------------
 
 // Matches schemas/resume.py's ResumeOut
