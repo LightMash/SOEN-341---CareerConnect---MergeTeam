@@ -167,10 +167,10 @@ def submit_application(
         # application, so one can't exist without the other.
         notify_new_application(db, application, job, current_user)
         db.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         # Two requests at the same moment (like a double-click) can both pass the check above
         db.rollback()
-        raise HTTPException(status_code=409, detail=DUPLICATE_MESSAGE)
+        raise HTTPException(status_code=409, detail=DUPLICATE_MESSAGE) from exc
     db.refresh(application)
  
     return ApplicationSubmitResponse(
