@@ -32,4 +32,5 @@ __all__ = [
     "ResumeFeedback",
     "StudyChat",
     "StudyChatMessage",
+    "PasswordResetCode",
 ]
