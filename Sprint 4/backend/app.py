@@ -23,6 +23,7 @@ from matching.router import router as matching_router
 from routers.notification import router as notification_router
 from routers.resume_feedback import router as resume_feedback_router
 from routers.study_partner import router as study_partner_router
+from routers.cover_letter import router as cover_letter_router
 
 # Create all the tables from the database on startup
 Base.metadata.create_all(bind=engine)
@@ -51,6 +52,7 @@ app.include_router(matching_router, prefix="/api", tags=["matching"])
 app.include_router(notification_router, prefix="/api", tags=["notifications"])  # Sprint 3: US-09
 app.include_router(resume_feedback_router, prefix="/api", tags=["resume feedback"])  # Sprint 3: US-16
 app.include_router(study_partner_router, prefix="/api", tags=["study partner"])
+app.include_router(cover_letter_router, prefix="/api", tags=["cover letters"])  # Sprint 4: US-15
 
 @app.get("/api/health")
 def health_check():

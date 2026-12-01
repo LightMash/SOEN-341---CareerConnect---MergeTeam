@@ -3,6 +3,12 @@ import type { ApplicationOut, ApplicationStats } from "../../api";
 import { listMyApplications, getMyApplicationStats } from "../../api";
 import type { ApplicationHistoryEntry } from "../../applicantsApi";
 import { getApplicationHistory } from "../../applicantsApi";
+import {
+  downloadApplicationCoverLetter,
+  getApplicationCoverLetter,
+  getApplicationCoverLetterFile,
+} from "../../coverLetterApi";
+import CoverLetterPreview from "../CoverLetterPreview";
 import "../../styles/myApplications.css";
 
 // The "My Applications" tab (job seekers only): every job the user applied to,
@@ -17,6 +23,8 @@ import "../../styles/myApplications.css";
 //   GET /api/applications/mine            -> listMyApplications()
 //   GET /api/applications/mine/stats      -> getMyApplicationStats()
 //   GET /api/applications/{id}/history    -> getApplicationHistory()
+//   GET /api/applications/{id}/cover-letter(/file) -> US-15, the cover letter
+//                                            that was sent (coverLetterApi.ts)
 
 // Pipeline order, same as APPLICATION_STATUSES in the backend. Used for the
 // filter dropdown so it works before the stats have loaded.
@@ -246,6 +254,73 @@ function ApplicationHistory({ applicationId, token, refreshKey }: HistoryProps) 
 }
 
 // ---------------------------------------------------------------------------
+// US-15: the cover letter sent with ONE application. Like the history, it is
+// only mounted while open, so the letter is fetched on demand. Letters sent
+// as a Word file are shown as the document (logo, fonts, layout); older
+// text-only letters as plain text.
+// ---------------------------------------------------------------------------
+interface CoverLetterProps {
+  applicationId: number;
+  hasFile: boolean;
+  token: string;
+}
+
+function ApplicationCoverLetter({ applicationId, hasFile, token }: CoverLetterProps) {
+  const [file, setFile] = useState<Blob | null>(null);
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0); // bumped by "Try again"
+
+  useEffect(() => {
+    let cancelled = false;
+    setError("");
+    const request = hasFile
+      ? getApplicationCoverLetterFile(applicationId, token).then((blob) => {
+          if (!cancelled) setFile(blob);
+        })
+      : getApplicationCoverLetter(applicationId, token).then((letter) => {
+          if (!cancelled) setText(letter.text);
+        });
+    request.catch((err: Error) => {
+      if (!cancelled) setError(err.message);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [applicationId, hasFile, token, attempt]);
+
+  if (error) {
+    return (
+      <div className="cc-app-history">
+        <p className="cc-error" role="alert">{error}</p>
+        <button type="button" className="cc-app-toggle" onClick={() => setAttempt((n) => n + 1)}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  if (file === null && text === null) {
+    return (
+      <div className="cc-app-history">
+        <p className="cc-muted" role="status">Loading cover letter…</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cc-app-history cc-app-letter">
+      <h4 className="cc-app-history-title">Cover letter you sent</h4>
+      {file !== null ? (
+        <CoverLetterPreview file={file} label="Cover letter you sent" />
+      ) : (
+        <p className="cc-app-letter-text">{text}</p>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // The tab itself
 // ---------------------------------------------------------------------------
 export default function MyApplicationsTab({ token }: { token: string }) {
@@ -257,6 +332,10 @@ export default function MyApplicationsTab({ token }: { token: string }) {
   const [reloadKey, setReloadKey] = useState(0);
   // Only one card's history is open at a time.
   const [openHistoryId, setOpenHistoryId] = useState<number | null>(null);
+  // US-15: same for the cover letter, plus its Download button.
+  const [openLetterId, setOpenLetterId] = useState<number | null>(null);
+  const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [downloadError, setDownloadError] = useState<{ id: number; message: string } | null>(null);
   // Dashboard (status filter, order, stats)
   const [statusFilter, setStatusFilter] = useState("All");
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
@@ -285,6 +364,22 @@ export default function MyApplicationsTab({ token }: { token: string }) {
   function reload() {
     setRefreshing(true);
     setReloadKey((n) => n + 1);
+  }
+
+  async function downloadLetter(application: ApplicationOut) {
+    if (downloadingId !== null) return;
+    setDownloadingId(application.id);
+    setDownloadError(null);
+    try {
+      await downloadApplicationCoverLetter(application.id, `Cover letter - ${application.company}.docx`, token);
+    } catch (err) {
+      setDownloadError({
+        id: application.id,
+        message: err instanceof Error ? err.message : "Couldn't download the cover letter.",
+      });
+    } finally {
+      setDownloadingId(null);
+    }
   }
 
   // filter() returns a new array, so sort() doesn't mutate state.
@@ -401,6 +496,8 @@ export default function MyApplicationsTab({ token }: { token: string }) {
             {visible.map((application) => {
               const historyOpen = openHistoryId === application.id;
               const historyId = `application-history-${application.id}`;
+              const letterOpen = openLetterId === application.id;
+              const letterId = `application-letter-${application.id}`;
               return (
                 <li key={application.id} className="cc-app-card">
                   <div className="cc-app-card-head">
@@ -424,15 +521,54 @@ export default function MyApplicationsTab({ token }: { token: string }) {
                     Resume: {application.resume_filename ?? "Resume was deleted after applying"}
                   </p>
 
-                  <button
-                    type="button"
-                    className="cc-app-toggle"
-                    aria-expanded={historyOpen}
-                    aria-controls={historyId}
-                    onClick={() => setOpenHistoryId(historyOpen ? null : application.id)}
-                  >
-                    {historyOpen ? "Hide history" : "View history"}
-                  </button>
+                  <div className="cc-app-actions">
+                    <button
+                      type="button"
+                      className="cc-app-toggle"
+                      aria-expanded={historyOpen}
+                      aria-controls={historyId}
+                      onClick={() => setOpenHistoryId(historyOpen ? null : application.id)}
+                    >
+                      {historyOpen ? "Hide history" : "View history"}
+                    </button>
+
+                    {application.has_cover_letter && (
+                      <button
+                        type="button"
+                        className="cc-app-toggle"
+                        aria-expanded={letterOpen}
+                        aria-controls={letterId}
+                        onClick={() => setOpenLetterId(letterOpen ? null : application.id)}
+                      >
+                        {letterOpen ? "Hide cover letter" : "View cover letter"}
+                      </button>
+                    )}
+
+                    {application.has_cover_letter && application.has_cover_letter_file && (
+                      <button
+                        type="button"
+                        className="cc-app-toggle"
+                        disabled={downloadingId === application.id}
+                        onClick={() => void downloadLetter(application)}
+                      >
+                        {downloadingId === application.id ? "Downloading…" : "Download cover letter"}
+                      </button>
+                    )}
+                  </div>
+
+                  {downloadError?.id === application.id && (
+                    <p className="cc-error" role="alert">{downloadError.message}</p>
+                  )}
+
+                  {letterOpen && (
+                    <div id={letterId}>
+                      <ApplicationCoverLetter
+                        applicationId={application.id}
+                        hasFile={application.has_cover_letter_file}
+                        token={token}
+                      />
+                    </div>
+                  )}
 
                   {historyOpen && (
                     <div id={historyId}>

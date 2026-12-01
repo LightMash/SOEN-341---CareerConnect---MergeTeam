@@ -7,6 +7,8 @@ Routes:
   PATCH /api/applications/{id}/status    - the posting's recruiter changes the status
   GET   /api/applications/{id}/history   - status timeline (applicant or recruiter)
   GET   /api/applications/{id}/resume    - recruiter downloads submitted resume
+  GET   /api/applications/{id}/cover-letter - US-15: the cover letter sent with it
+  GET   /api/applications/{id}/cover-letter/file - US-15: ...as the .docx that was sent
 """
  
 import datetime
@@ -16,16 +18,25 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, literal_column
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
  
 from database import get_db
-from models import Application, ApplicationStatusHistory, Job, Resume, User
+from models import (
+    Application,
+    ApplicationCoverLetter,
+    ApplicationStatusHistory,
+    CoverLetterDraft,
+    Job,
+    Resume,
+    User,
+)
 from models.application import APPLICATION_STATUSES
 from routers.auth import get_current_user
 from routers.resume import ALLOWED_CONTENT_TYPES
 from schemas.application import ApplicationStatus
 from schemas import (
     ApplicantOut,
+    ApplicationCoverLetterOut,
     ApplicationCreate,
     ApplicationOut,
     ApplicationStatsOut,
@@ -34,6 +45,7 @@ from schemas import (
     StatusChangeOut,
     StatusUpdate,
 )
+from services.docx_letter import DocxError, letter_text, read_slots
 from services.notifications import notify_new_application, notify_status_change
  
 router = APIRouter()
@@ -88,6 +100,10 @@ def _common_fields(application: Application) -> dict:
         status=application.status,
         applied_at=application.applied_at,
         updated_at=application.updated_at,
+        # `cover_letter` comes from the backref in models/cover_letter.py.
+        has_cover_letter=application.cover_letter is not None,
+        # `cover_letter_draft` too: the .docx, missing for older text-only letters.
+        has_cover_letter_file=application.cover_letter_draft is not None,
     )
  
  
@@ -116,6 +132,32 @@ def _get_application(application_id: int, db: Session) -> Application:
 def _is_posting_recruiter(application: Application, user: User) -> bool:
     """True only for the recruiter who posted the job this application is for."""
     return user.role == "recruiter" and application.job.recruiter_id == user.id
+
+
+def _usable_draft(draft_id: int, job: Job, current_user: User, db: Session) -> CoverLetterDraft:
+    """US-15: the cover letter draft must be the user's own, made for this job, and not sent yet."""
+    draft = db.query(CoverLetterDraft).filter(CoverLetterDraft.id == draft_id).first()
+    if not draft:
+        raise HTTPException(status_code=404, detail="Cover letter not found.")
+    if draft.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="You don't have permission to use this cover letter.")
+    if draft.job_id != job.id:
+        raise HTTPException(status_code=400, detail="This cover letter was made for a different job.")
+    if draft.application_id is not None:
+        raise HTTPException(status_code=400, detail="This cover letter was already sent with an application.")
+    return draft
+
+
+def _draft_text(draft: CoverLetterDraft) -> str:
+    """The letter's plain text. An uploaded file is read again, in case it changed on disk."""
+    if draft.source == "uploaded":
+        try:
+            text = letter_text(read_slots(draft.filepath))
+        except (DocxError, OSError):
+            text = ""
+        if text:
+            return text
+    return draft.text
  
  
 @router.post(
@@ -131,7 +173,8 @@ def submit_application(
     """
     POST /api/applications
     Checks, in order: job seeker? -> job exists? -> job open? -> already applied?
-    -> valid resume? Then saves the application with status "Applied".
+    -> valid resume? -> (US-15) usable cover letter draft? Then saves the
+    application with status "Applied", and its cover letter if one was sent.
     """
     _require_job_seeker(current_user)
  
@@ -151,8 +194,18 @@ def submit_application(
         raise HTTPException(status_code=409, detail=DUPLICATE_MESSAGE)
  
     resume = _pick_resume(payload.resume_id, current_user, db)
- 
+
+    draft = None
+    if payload.cover_letter is not None:
+        draft = _usable_draft(payload.cover_letter.draft_id, job, current_user, db)
+
     application = Application(job_id=job.id, applicant_id=current_user.id, resume_id=resume.id)
+    if draft is not None:
+        # US-15: attached before the flush below, so the letter (and the
+        # draft's link to this application) is saved in the SAME commit as
+        # the application and its notification.
+        application.cover_letter = ApplicationCoverLetter(template_id=draft.template_id, text=_draft_text(draft))
+        application.cover_letter_draft = draft
     # First timeline entry: Saved in the SAME commit as the application
     # so there is never an application without its history
     application.history.append(
@@ -188,6 +241,8 @@ def list_my_applications(
     _require_job_seeker(current_user)
     applications = (
         db.query(Application)
+        # has_cover_letter(_file) without one query per row
+        .options(selectinload(Application.cover_letter), selectinload(Application.cover_letter_draft))
         .filter(Application.applicant_id == current_user.id)
         .order_by(Application.id.desc())
         .all()
@@ -221,7 +276,12 @@ def list_job_applications(
     if applied_from is not None and applied_to is not None and applied_from > applied_to:
         raise HTTPException(status_code=400, detail="applied_from must be on or before applied_to.")
  
-    query = db.query(Application).filter(Application.job_id == job.id)
+    query = (
+        db.query(Application)
+        # has_cover_letter(_file) without one query per row
+        .options(selectinload(Application.cover_letter), selectinload(Application.cover_letter_draft))
+        .filter(Application.job_id == job.id)
+    )
     if status is not None:
         query = query.filter(Application.status == status)
     if applied_from is not None:
@@ -331,6 +391,53 @@ def download_application_resume(
         path=resume.filepath,
         filename=resume.filename,
         media_type=media_type,
+    )
+
+
+@router.get("/applications/{application_id}/cover-letter", response_model=ApplicationCoverLetterOut)
+def get_application_cover_letter(
+    application_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    US-15: the cover letter sent with an application. Same access rule as the
+    history: only the applicant and the recruiter who posted the job.
+    """
+    application = _get_application(application_id, db)
+    is_applicant = application.applicant_id == current_user.id
+    if not (is_applicant or _is_posting_recruiter(application, current_user)):
+        raise HTTPException(status_code=403, detail="You don't have permission to view this application.")
+
+    if application.cover_letter is None:
+        raise HTTPException(status_code=404, detail="No cover letter was sent with this application.")
+    return application.cover_letter
+
+
+@router.get("/applications/{application_id}/cover-letter/file")
+def download_application_cover_letter(
+    application_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    US-15: the cover letter as the Word file that was sent. Same access rule
+    as the text view. 404 for applications sent without one, including the
+    older text-only letters.
+    """
+    application = _get_application(application_id, db)
+    is_applicant = application.applicant_id == current_user.id
+    if not (is_applicant or _is_posting_recruiter(application, current_user)):
+        raise HTTPException(status_code=403, detail="You don't have permission to view this application.")
+
+    draft = application.cover_letter_draft
+    if draft is None or not os.path.isfile(draft.filepath):
+        raise HTTPException(status_code=404, detail="No cover letter file was sent with this application.")
+
+    return FileResponse(
+        path=draft.filepath,
+        filename=f"Cover letter - {application.applicant.full_name}.docx",
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     )
 
 

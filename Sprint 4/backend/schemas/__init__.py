@@ -22,6 +22,8 @@ from .application import (
     StatusChangeOut,
     ApplicationStatsOut,
     PeriodCount,
+    ApplicationCoverLetterIn,
+    ApplicationCoverLetterOut,
 )
 from .notification import (
     NotificationOut,
@@ -41,6 +43,16 @@ from .study_partner import (
     StudyMessageIn,
     StudyMessageOut,
     StudyPartnerReply,
+)
+from .cover_letter import (
+    CoverLetterBuildRequest,
+    CoverLetterDraftOut,
+    CoverLetterGenerateOut,
+    CoverLetterGenerateRequest,
+    CoverLetterParagraph,
+    CoverLetterTemplateOut,
+    CoverLetterTemplateRename,
+    CoverLetterTemplateUploadResponse,
 )
 
 __all__ = [
@@ -82,4 +94,14 @@ __all__ = [
     "PasswordResetRequest",
     "PasswordResetConfirm",
     "MessageResponse",
+    "ApplicationCoverLetterIn",
+    "ApplicationCoverLetterOut",
+    "CoverLetterTemplateOut",
+    "CoverLetterTemplateUploadResponse",
+    "CoverLetterTemplateRename",
+    "CoverLetterGenerateRequest",
+    "CoverLetterGenerateOut",
+    "CoverLetterParagraph",
+    "CoverLetterBuildRequest",
+    "CoverLetterDraftOut",
 ]
