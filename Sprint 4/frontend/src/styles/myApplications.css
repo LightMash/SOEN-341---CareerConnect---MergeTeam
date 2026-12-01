@@ -100,6 +100,33 @@
   outline-offset: 2px;
 }
 
+/* "View history", "View cover letter" and "Download cover letter" side by side. */
+.cc-app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cc-app-toggle:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* US-15: the cover letter that was sent. The rendered .docx scrolls inside
+   the card so the list stays usable. */
+.cc-app-letter .cc-cl-preview__viewport {
+  height: auto;
+  max-height: 600px;
+}
+
+/* Older text-only letters: keep their line breaks. */
+.cc-app-letter-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
 /* Timeline of status changes */
 .cc-app-history {
   margin-top: 8px;

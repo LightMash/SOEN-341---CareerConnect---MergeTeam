@@ -11,6 +11,7 @@ import {
   type ApplicationHistoryEntry,
   type ApplicationStatus,
 } from "../../applicantsApi";
+import { downloadApplicationCoverLetter, getApplicationCoverLetter } from "../../coverLetterApi";
 
 import "../../styles/applicants.css";
 
@@ -54,6 +55,76 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error
     ? error.message
     : "Something went wrong. Please try again.";
+}
+
+// ------------------------------------------------------------
+// US-15: the cover letter sent with an application, fetched only
+// while expanded. Read-only; line breaks are kept (see CSS).
+// ------------------------------------------------------------
+
+function ApplicantCoverLetter({
+  applicationId,
+  token,
+}: {
+  applicationId: number;
+  token: string;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+
+    setText(null);
+    setError(null);
+
+    getApplicationCoverLetter(applicationId, token)
+      .then((letter) => {
+        if (active) {
+          setText(letter.text);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(getErrorMessage(err));
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [applicationId, token, retryKey]);
+
+  if (error) {
+    return (
+      <div className="cc-applicant-history">
+        <p role="alert">{error}</p>
+        <button
+          type="button"
+          className="cc-small-btn"
+          onClick={() => setRetryKey((key) => key + 1)}
+        >
+          Retry cover letter
+        </button>
+      </div>
+    );
+  }
+
+  if (text === null) {
+    return (
+      <div className="cc-applicant-history">
+        <p role="status">Loading cover letter...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cc-applicant-history">
+      <h5>Cover letter</h5>
+      <p className="cc-applicant-letter">{text}</p>
+    </div>
+  );
 }
 
 // ------------------------------------------------------------
@@ -199,6 +270,9 @@ export default function RecruiterApplicants({
   const [openingResumeIds, setOpeningResumeIds] = useState<number[]>([]);
   const [resumeErrors, setResumeErrors] = useState<Record<number, string | null>>({});
   const openingResumeRef = useRef<Set<number>>(new Set());
+  // US-15: "Download cover letter" (the .docx), same per-row busy/error idea as View CV.
+  const [downloadingLetterIds, setDownloadingLetterIds] = useState<number[]>([]);
+  const downloadingLetterRef = useRef<Set<number>>(new Set());
 
   const [statusFilter, setStatusFilter] = useState<ApplicationStatus | "">("");
   const [appliedFrom, setAppliedFrom] = useState("");
@@ -293,6 +367,11 @@ export default function RecruiterApplicants({
   const [historyRefreshKeys, setHistoryRefreshKeys] = useState<
     Record<number, number>
   >({});
+
+  // US-15: which applicant's cover letter is expanded (one at a time).
+  const [expandedLetterId, setExpandedLetterId] = useState<
+    number | null
+  >(null);
 
   // Synchronous guard against duplicate requests.
   const savingRef = useRef<Set<number>>(new Set());
@@ -475,8 +554,31 @@ export default function RecruiterApplicants({
     }
   }
 
+  async function handleDownloadLetter(applicant: Applicant) {
+    const id = applicant.id;
+    if (downloadingLetterRef.current.has(id)) return;
+    downloadingLetterRef.current.add(id);
+    setDownloadingLetterIds((prev) => [...prev, id]);
+    setResumeErrors((prev) => ({ ...prev, [id]: null }));
+
+    try {
+      await downloadApplicationCoverLetter(id, `Cover letter - ${applicant.applicant_name}.docx`, token);
+    } catch (err: unknown) {
+      setResumeErrors((prev) => ({ ...prev, [id]: getErrorMessage(err) }));
+    } finally {
+      downloadingLetterRef.current.delete(id);
+      setDownloadingLetterIds((prev) => prev.filter((value) => value !== id));
+    }
+  }
+
   function toggleHistory(applicationId: number) {
     setExpandedHistoryId((current) =>
+      current === applicationId ? null : applicationId
+    );
+  }
+
+  function toggleLetter(applicationId: number) {
+    setExpandedLetterId((current) =>
       current === applicationId ? null : applicationId
     );
   }
@@ -531,6 +633,7 @@ export default function RecruiterApplicants({
           const id = applicant.id;
           const saving = savingIds.includes(id);
           const historyOpen = expandedHistoryId === id;
+          const letterOpen = expandedLetterId === id;
 
           const selectedStatus =
             pendingStatuses[id] ?? applicant.status;
@@ -566,6 +669,16 @@ export default function RecruiterApplicants({
                       onClick={() => handleViewResume(applicant)}
                     >
                       {openingResumeIds.includes(id) ? "Opening..." : "View CV"}
+                    </button>
+                  )}
+                  {applicant.has_cover_letter && applicant.has_cover_letter_file && (
+                    <button
+                      type="button"
+                      className="cc-small-btn"
+                      disabled={downloadingLetterIds.includes(id)}
+                      onClick={() => handleDownloadLetter(applicant)}
+                    >
+                      {downloadingLetterIds.includes(id) ? "Downloading..." : "Download cover letter"}
                     </button>
                   )}
                 </div>
@@ -636,17 +749,42 @@ export default function RecruiterApplicants({
                 )}
               </div>
 
-              <button
-                type="button"
-                className="cc-small-btn cc-history-toggle"
-                aria-expanded={historyOpen}
-                aria-controls={`application-history-${id}`}
-                onClick={() => toggleHistory(id)}
-              >
-                {historyOpen
-                  ? "Hide history"
-                  : "View history"}
-              </button>
+              <div className="cc-applicant-toggles">
+                <button
+                  type="button"
+                  className="cc-small-btn cc-history-toggle"
+                  aria-expanded={historyOpen}
+                  aria-controls={`application-history-${id}`}
+                  onClick={() => toggleHistory(id)}
+                >
+                  {historyOpen
+                    ? "Hide history"
+                    : "View history"}
+                </button>
+
+                {applicant.has_cover_letter && (
+                  <button
+                    type="button"
+                    className="cc-small-btn cc-history-toggle"
+                    aria-expanded={letterOpen}
+                    aria-controls={`application-letter-${id}`}
+                    onClick={() => toggleLetter(id)}
+                  >
+                    {letterOpen
+                      ? "Hide cover letter"
+                      : "View cover letter"}
+                  </button>
+                )}
+              </div>
+
+              {letterOpen && (
+                <div id={`application-letter-${id}`}>
+                  <ApplicantCoverLetter
+                    applicationId={id}
+                    token={token}
+                  />
+                </div>
+              )}
 
               {historyOpen && (
                 <div id={`application-history-${id}`}>

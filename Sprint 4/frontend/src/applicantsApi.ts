@@ -26,6 +26,8 @@ export interface Applicant {
   status: ApplicationStatus;
   applied_at: string;
   updated_at: string;
+  has_cover_letter: boolean; // US-15: fetch it with getApplicationCoverLetter (coverLetterApi.ts)
+  has_cover_letter_file: boolean; // ...and the .docx with downloadApplicationCoverLetter (false for older letters)
 }
 
 // Response from GET /applications/{id}/history

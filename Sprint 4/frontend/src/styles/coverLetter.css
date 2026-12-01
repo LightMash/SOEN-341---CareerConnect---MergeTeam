@@ -1,0 +1,94 @@
+/* Cover letter templates on the Profile tab (CoverLetterTemplateManager.tsx).
+   The cards, drop zone and links reuse the resume styles from index.css;
+   this file only adds what templates have and resumes don't. */
+
+.cc-cl-hint {
+  margin: 0 0 12px;
+}
+
+/* Inline rename box, in place of the card's name. */
+.cc-cl-rename {
+  margin-top: 10px;
+}
+
+/* Older PDF/TXT templates: still listed, but they can't be used until replaced. */
+.cc-cl-old {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.cc-cl-rename .cc-input {
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+/* ---- Second apply pop-up (CoverLetterPreviewDialog.tsx) ---- */
+.cc-cl-preview {
+  width: min(900px, calc(100vw - 32px));
+  max-width: none;
+}
+
+.cc-cl-preview__note {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #047857;
+}
+
+/* Download / Upload in the dialog, above the preview. */
+.cc-cl-preview__files {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+/* ---- The shared preview (CoverLetterPreview.tsx): zoom bar + page ---- */
+.cc-cl-preview__zoom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.cc-cl-preview__percent {
+  min-width: 48px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The scrollable area. The page inside is zoomed with a transform, and the
+   sizer around it takes the zoomed size so the scrollbars are right. */
+.cc-cl-preview__viewport {
+  height: min(65vh, 720px);
+  overflow: auto;
+  padding: 8px;
+  border-radius: 8px;
+  background: #e5e7eb;
+}
+
+.cc-cl-preview__sizer {
+  margin: 0 auto;
+  /* The page keeps its 100% layout size under the transform; don't let that
+     add scrollbars when zoomed out. */
+  overflow: hidden;
+}
+
+.cc-cl-preview__page {
+  width: max-content;
+  transform-origin: top left;
+}
+
+/* docx-preview's own grey wrapper: the viewport already has a background. */
+.cc-cl-preview__page .docx-wrapper {
+  padding: 0;
+  background: transparent;
+}
+
+.cc-cl-preview__page .docx-wrapper > section.docx {
+  margin-bottom: 12px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}

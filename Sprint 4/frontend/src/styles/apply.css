@@ -309,6 +309,116 @@
   gap: 8px;
 }
 
+/* ---------- Cover letter (US-15) ---------- */
+
+/* The cover letter menu button: same shape as Select, outlined so the three
+   buttons don't all compete for attention. */
+.cc-apply__btn--letter {
+  background: var(--cc-paper);
+  color: var(--cc-ink);
+  border: 1.5px solid var(--cc-dash);
+}
+
+.cc-apply__btn--letter:hover:not(:disabled) {
+  background: var(--cc-soft);
+}
+
+.cc-apply__btn--letter .cc-apply__label {
+  max-width: 16rem;
+}
+
+/* "Couldn't write the letter" + Try again / Apply without cover letter. */
+.cc-apply__gen-error {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.cc-apply__gen-error .cc-error {
+  margin: 0;
+}
+
+.cc-apply__gen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The review dialog is wider than the confirm one: it holds a whole letter. */
+.cc-apply__dialog--letter {
+  width: min(44rem, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.cc-apply__dialog-meta {
+  color: var(--cc-muted);
+  font-size: 14px;
+}
+
+.cc-apply__missing {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  background: var(--cc-soft);
+  border: 1px solid var(--cc-dash);
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.cc-apply__missing-title {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+
+.cc-apply__missing ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.cc-apply__letter-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cc-apply__letter {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--cc-bg);
+  color: var(--cc-ink);
+  border: 1px solid var(--cc-line);
+  border-radius: 10px;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.cc-apply__letter:focus-visible {
+  outline: 3px solid var(--cc-accent);
+  outline-offset: 1px;
+}
+
+.cc-apply__letter-count {
+  margin: 4px 0 0;
+  color: var(--cc-muted);
+  font-size: 13px;
+  text-align: right;
+}
+
+.cc-apply__letter-warn {
+  margin: 8px 0 0;
+  color: var(--cc-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cc-apply__dialog--letter .cc-apply__dialog-actions {
+  margin-top: 16px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .cc-apply__btn {
     transition: background-color 0.12s ease;

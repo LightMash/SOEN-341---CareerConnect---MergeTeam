@@ -367,6 +367,8 @@ export interface ApplicationOut {
   status: string; // "Applied" | "Under Review" | "Interview" | "Offered" | "Rejected"
   applied_at: string; // ISO date string over JSON
   updated_at: string;
+  has_cover_letter: boolean; // US-15: a cover letter was sent with it
+  has_cover_letter_file: boolean; // ...as a Word file (false for older text-only letters)
 }
 
 // Matches schemas/application.py's ApplicationSubmitResponse
@@ -375,20 +377,32 @@ export interface ApplicationSubmitResponse {
   application: ApplicationOut;
 }
 
+// US-15: the cover letter sent with an application, as the .docx draft made
+// for this job (coverLetterApi.ts). Matches schemas/application.py's
+// ApplicationCoverLetterIn.
+export interface CoverLetterSubmit {
+  draft_id: number;
+}
+
 // POST /api/applications. Always pass the resume the user picked: the backend
 // would fall back to the primary resume when resume_id is missing, but the UI
-// should never apply with a resume the user didn't choose.
+// should never apply with a resume the user didn't choose. `coverLetter` is
+// optional; without it the body is exactly what it was before US-15.
 export function submitApplication(
   jobId: number,
   resumeId: number,
-  token: string
+  token: string,
+  coverLetter?: CoverLetterSubmit
 ): Promise<ApplicationSubmitResponse> {
+  const body = coverLetter
+    ? { job_id: jobId, resume_id: resumeId, cover_letter: coverLetter }
+    : { job_id: jobId, resume_id: resumeId };
   // Content-Type is listed again because request() replaces its default
   // headers when `headers` is passed (same note as updateMyProfile).
   return request<ApplicationSubmitResponse>("/applications", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ job_id: jobId, resume_id: resumeId }),
+    body: JSON.stringify(body),
   });
 }
 
