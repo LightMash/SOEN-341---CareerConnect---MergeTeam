@@ -279,3 +279,18 @@
 .cc-applicant-resume-row .cc-applicant-meta {
   overflow-wrap: anywhere;
 }
+
+/* US-15: "View history" and "View cover letter" side by side. */
+.cc-applicant-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The sent cover letter, read-only. pre-wrap keeps the letter's line breaks. */
+.cc-applicant-letter {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}

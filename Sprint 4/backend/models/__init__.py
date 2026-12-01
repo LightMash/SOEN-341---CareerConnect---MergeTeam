@@ -19,6 +19,8 @@ from .application import Application, ApplicationStatusHistory
 from .notification import Notification
 from .resume_feedback import ResumeFeedback
 from .study_chat import StudyChat, StudyChatMessage
+from .password_reset import PasswordResetCode
+from .cover_letter import CoverLetterTemplate, ApplicationCoverLetter, CoverLetterDraft
 
 __all__ = [
     "User",
@@ -31,4 +33,8 @@ __all__ = [
     "ResumeFeedback",
     "StudyChat",
     "StudyChatMessage",
+    "PasswordResetCode",
+    "CoverLetterTemplate",
+    "ApplicationCoverLetter",
+    "CoverLetterDraft",
 ]

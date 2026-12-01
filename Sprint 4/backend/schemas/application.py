@@ -14,6 +14,21 @@ from models.application import APPLICATION_STATUSES
 # the same list the database constraint uses, so the two can never disagree.
 ApplicationStatus = Literal[APPLICATION_STATUSES]
 
+# Longest cover letter text (also services/cover_letter.py MAX_LETTER_CHARS).
+MAX_COVER_LETTER_CHARS = 8000
+
+
+class ApplicationCoverLetterIn(BaseModel):
+    """
+    US-15: the cover letter sent with an application, as the .docx draft made
+    for this job (POST /api/jobs/{id}/cover-letter/build or .../drafts/upload).
+    It must be the user's own, for the same job, and not used yet.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    draft_id: int = Field(gt=0)
+
 
 class ApplicationCreate(BaseModel):
     """Body of POST /api/applications."""
@@ -23,6 +38,8 @@ class ApplicationCreate(BaseModel):
     job_id: int = Field(gt=0)
     # Optional: when left out, the job seeker's PRIMARY resume is sent.
     resume_id: int | None = Field(default=None, gt=0)
+    # US-15, optional: old clients that only send {job_id, resume_id} still work.
+    cover_letter: ApplicationCoverLetterIn | None = None
 
 
 class ApplicationOut(BaseModel):
@@ -41,6 +58,22 @@ class ApplicationOut(BaseModel):
     status: str
     applied_at: datetime.datetime
     updated_at: datetime.datetime
+    # US-15: true when a cover letter was sent with this application.
+    has_cover_letter: bool = False
+    # ...and true when it was sent as a .docx (older text-only letters have
+    # no file, so GET /api/applications/{id}/cover-letter/file gives 404).
+    has_cover_letter_file: bool = False
+
+
+class ApplicationCoverLetterOut(BaseModel):
+    """Body of GET /api/applications/{id}/cover-letter."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    application_id: int
+    template_id: int | None  # None if the template was deleted afterwards
+    text: str
+    created_at: datetime.datetime
 
 
 class ApplicationSubmitResponse(BaseModel):

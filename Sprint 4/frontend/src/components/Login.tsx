@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { loginUser, type User, type LoginPayload } from "../api";
 import ThemeToggle from "./ThemeToggle";
 import GoogleSignIn from "./GoogleSignIn";
@@ -12,10 +12,15 @@ interface LoginProps {
 }
 
 export default function Login({ onSuccess }: LoginProps) {
+  const location = useLocation();
+
+  // ForgotPassword sends the user back here with { email } when reset is successful
+  const prefillEmail = (location.state as { email?: string } | null)?.email ?? "";
+  
   // Typing useState with <LoginPayload> means `form.email`/`form.password`
   // are checked against that exact shape — e.g. typo'ing `form.emial` would
   // now be a compile-time error instead of a silent undefined at runtime.
-  const [form, setForm] = useState<LoginPayload>({ email: "", password: "" });
+  const [form, setForm] = useState<LoginPayload>({ email: prefillEmail, password: "" });
 
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [remember, setRemember] = useState<boolean>(false);
@@ -150,7 +155,11 @@ export default function Login({ onSuccess }: LoginProps) {
               Remember for 24 hours
             </label>
 
-            <button type="button" className="auth-forgot-link">
+            <button
+              type="button"
+              className="auth-forgot-link"
+              onClick={() => navigate("/forgot-password", { state: { email: form.email } })}
+            >
               Forgot password
             </button>
           </div>
