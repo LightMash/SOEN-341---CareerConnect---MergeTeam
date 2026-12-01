@@ -154,19 +154,20 @@ jobs:
       - name: Install Python analysis tools
         run: pip install ruff bandit
 
-      # Remove `continue-on-error` from the three analysis steps once the
-      # baseline issues are fixed, so new issues fail the build.
+      # All three tools must pass: any new finding fails the build. Every step
+      # still runs (if: !cancelled()) so the report artifact is complete.
       - name: Ruff (bugs, smells, style)
         working-directory: Sprint 4/backend
+        shell: bash  # enables pipefail, so a ruff failure is not hidden by tee
         run: ruff check . --output-format=full | tee "$GITHUB_WORKSPACE/ruff-report.txt"
-        continue-on-error: true
 
       - name: Bandit (security)
+        if: ${{ !cancelled() }}
         working-directory: Sprint 4/backend
         run: bandit -r . -c .bandit -ll -f txt -o "$GITHUB_WORKSPACE/bandit-report.txt"
-        continue-on-error: true
 
       - name: Set up Node.js
+        if: ${{ !cancelled() }}
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -174,13 +175,14 @@ jobs:
           cache-dependency-path: Sprint 4/frontend/package-lock.json
 
       - name: Install frontend dependencies
+        if: ${{ !cancelled() }}
         working-directory: Sprint 4/frontend
         run: npm ci
 
       - name: ESLint (frontend)
+        if: ${{ !cancelled() }}
         working-directory: Sprint 4/frontend
         run: npx eslint . -f json -o "$GITHUB_WORKSPACE/eslint-report.json"
-        continue-on-error: true
 
       - name: Upload reports
         uses: actions/upload-artifact@v4
