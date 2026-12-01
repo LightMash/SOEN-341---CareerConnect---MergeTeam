@@ -22,6 +22,15 @@ function clampZoom(value: number) {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
 }
 
+// The zoom that makes a page `pageWidth` wide fit in the viewport, or null
+// when there's nothing to measure yet (or no layout, as in the tests).
+function fitPercent(viewport: HTMLDivElement | null, pageWidth: number): number | null {
+  if (!viewport || pageWidth === 0 || viewport.clientWidth === 0) return null;
+  // Leave a little room (the viewport's padding and a scrollbar) so the page
+  // doesn't touch the edges.
+  return clampZoom(Math.floor(((viewport.clientWidth - 32) / pageWidth) * 100));
+}
+
 export default function CoverLetterPreview({ file, label }: CoverLetterPreviewProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -41,7 +50,13 @@ export default function CoverLetterPreview({ file, label }: CoverLetterPreviewPr
     page.innerHTML = "";
     renderAsync(file, page, undefined, { inWrapper: true, breakPages: true })
       .then(() => {
-        if (active) setPageSize({ width: page.scrollWidth, height: page.scrollHeight });
+        if (!active) return;
+        const size = { width: page.scrollWidth, height: page.scrollHeight };
+        setPageSize(size);
+        // A page wider than the space it has starts at "fit to width", so
+        // there's no sideways scrolling. Smaller pages stay at 100%.
+        const fit = fitPercent(viewportRef.current, size.width);
+        if (fit !== null && fit < 100) setZoom(fit);
       })
       .catch(() => {
         if (active) setRenderError("Couldn't show this cover letter. You can still download it.");
@@ -55,11 +70,8 @@ export default function CoverLetterPreview({ file, label }: CoverLetterPreviewPr
   }, [file]);
 
   function fitToWidth() {
-    const viewport = viewportRef.current;
-    if (!viewport || pageSize.width === 0) return;
-    // Leave a little room so the page doesn't touch the edges.
-    const percent = Math.floor(((viewport.clientWidth - 16) / pageSize.width) * 100);
-    setZoom(clampZoom(percent));
+    const fit = fitPercent(viewportRef.current, pageSize.width);
+    if (fit !== null) setZoom(fit);
   }
 
   // Zoom in/out snap to the 25% steps (so 87% from "fit" goes to 100% or 75%).

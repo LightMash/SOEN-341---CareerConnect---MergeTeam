@@ -25,9 +25,41 @@
 }
 
 /* ---- Second apply pop-up (CoverLetterPreviewDialog.tsx) ---- */
-.cc-cl-preview {
-  width: min(900px, calc(100vw - 32px));
+/* The dialog fills the screen's height (with a margin) and the page area
+   takes all the space left under the title and buttons, so the letter is
+   the only thing that scrolls. display only when [open]: setting it on a
+   closed <dialog> would make it visible. */
+/* Two classes on purpose: .cc-apply__dialog in apply.css (26rem wide) loads
+   after this file and would otherwise win. */
+.cc-apply__dialog.cc-cl-preview {
+  width: min(960px, calc(100vw - 32px));
   max-width: none;
+  height: calc(100vh - 32px);
+  max-height: calc(100vh - 32px);
+}
+
+.cc-cl-preview[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cc-cl-preview .cc-cl-viewer {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cc-cl-preview .cc-cl-preview__viewport {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+/* Keep these from being squeezed by the page area. */
+.cc-cl-preview > :not(.cc-cl-viewer) {
+  flex-shrink: 0;
 }
 
 .cc-cl-preview__note {

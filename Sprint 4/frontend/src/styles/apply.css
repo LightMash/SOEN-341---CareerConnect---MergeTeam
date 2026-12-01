@@ -352,6 +352,20 @@
   overflow-y: auto;
 }
 
+/* While open, the dialog is a column that fits the screen and the text box
+   takes whatever height is left, so only the letter itself scrolls (not the
+   dialog AND the text box). Only when [open]: setting display on a closed
+   <dialog> would make it visible. */
+.cc-apply__dialog--letter[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.cc-apply__dialog--letter .cc-apply__letter {
+  flex: 1 1 auto;
+  min-height: 8rem;
+}
+
 .cc-apply__dialog-meta {
   color: var(--cc-muted);
   font-size: 14px;
