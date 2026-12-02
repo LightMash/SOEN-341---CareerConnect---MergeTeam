@@ -3,10 +3,11 @@ import type { Role, User } from "../api";
 import { getProfilePhoto } from "../api";
 import Sidebar from "./Sidebar";
 import type { SidebarTab } from "./Sidebar";
-import { BellIcon, BriefcaseIcon, ClipboardIcon, UserIcon } from "./icons";
+import { BellIcon, BookmarkIcon, BriefcaseIcon, ClipboardIcon, UserIcon } from "./icons";
 import { getUnreadCount } from "../notificationsApi";
 import JobDashboardTab from "./tabs/JobDashboardTab";
 import MyApplicationsTab from "./tabs/MyApplicationsTab";
+import SavedJobsTab from "./tabs/SavedJobsTab";
 import NotificationsTab from "./tabs/NotificationsTab";
 import ProfileTab from "./tabs/ProfileTab";
 import RecruiterProfileTab from "./tabs/RecruiterProfileTab";
@@ -25,7 +26,7 @@ interface DashboardProps {
   onLogout: () => void;
 }
 
-type TabId = "jobs" | "applications" | "notifications" | "profile";
+type TabId = "jobs" | "applications" | "saved-jobs" | "notifications" | "profile";
 
 // How often the sidebar badge asks the server for the unread count.
 const UNREAD_POLL_MS = 30_000;
@@ -54,6 +55,12 @@ const TABS: TabDef[] = [
     icon: <ClipboardIcon />,
     // Only job seekers apply to jobs; recruiters track applicants from their
     // postings on the Job Dashboard tab instead.
+    roles: ["job_seeker"],
+  },
+  {
+    id: "saved-jobs",
+    label: "Saved jobs",
+    icon: <BookmarkIcon />,
     roles: ["job_seeker"],
   },
   {
@@ -198,6 +205,8 @@ export default function Dashboard({ user, token, onLogout }: DashboardProps) {
         );
             case "applications":
         return <MyApplicationsTab token={token} />;
+      case "saved-jobs":
+        return user.role === "job_seeker" ? <SavedJobsTab token={token} /> : null;
       case "notifications":
         return <NotificationsTab token={token} onChanged={() => setUnreadKey((n) => n + 1)} />;
       case "jobs":

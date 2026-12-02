@@ -115,3 +115,11 @@ export function RefreshIcon({ size = 20 }: IconProps) {
     </svg>
   );
 }
+// US-10: saved jobs sidebar tab.
+export function BookmarkIcon({ size = 20 }: IconProps) {
+  return (
+    <svg {...svgProps(size)}>
+      <path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18l-6-4-6 4V4z" />
+    </svg>
+  );
+}

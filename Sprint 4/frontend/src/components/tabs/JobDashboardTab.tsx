@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { User, Job, JobFilters } from "../../api";
 import { listJobs, listMyApplications } from "../../api";
 import ApplyControls from "../ApplyControls";
@@ -6,6 +6,8 @@ import ListingMatchDetails from "../../features/matching/ListingMatchDetails";
 import QualifiedOnlyToggle from "../../features/matching/QualifiedOnlyToggle";
 import StudyPartnerPanel from "../StudyPartnerPanel";
 import { RefreshIcon } from "../icons";
+import { listSavedJobs, saveJob, unsaveJob } from "../../savedJobsApi";
+import "../../styles/savedJobs.css";
 
 // CSS style
 import "../../styles/jobs.css";
@@ -58,6 +60,63 @@ export default function JobDashboardTab({ user, token }: { user: User; token: st
   // the request fails: the backend rejects a duplicate with a 409 anyway, and
   // ApplyControls turns that into "Applied".
   const [applicationsLoaded, setApplicationsLoaded] = useState(false);
+
+  // US-10: load favourites once when this tab mounts; never request per card.
+  const [savedIds, setSavedIds] = useState<Set<number>>(new Set());
+  const [savedLoaded, setSavedLoaded] = useState(false);
+  const [savedLoadError, setSavedLoadError] = useState("");
+  const [savingIds, setSavingIds] = useState<Set<number>>(new Set());
+  const [saveErrors, setSaveErrors] = useState<Record<number, string>>({});
+  const savingRef = useRef(new Set<number>());
+
+  useEffect(() => {
+    if (!isSeeker) return;
+    let cancelled = false;
+    setSavedLoaded(false);
+    setSavedLoadError("");
+    listSavedJobs(token)
+      .then((saved) => {
+        if (!cancelled) setSavedIds(new Set(saved.map((job) => job.id)));
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setSavedLoadError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setSavedLoaded(true);
+      });
+    return () => { cancelled = true; };
+  }, [token, isSeeker]);
+
+  async function toggleSaved(jobId: number) {
+    if (!savedLoaded || savedLoadError || savingRef.current.has(jobId)) return;
+    savingRef.current.add(jobId); // synchronous: blocks double-clicks before a re-render
+    setSavingIds((prev) => new Set(prev).add(jobId));
+    setSaveErrors((prev) => ({ ...prev, [jobId]: "" }));
+    const alreadySaved = savedIds.has(jobId);
+    try {
+      if (alreadySaved) await unsaveJob(jobId, token);
+      else await saveJob(jobId, token);
+      setSavedIds((prev) => {
+        const next = new Set(prev);
+        if (alreadySaved) next.delete(jobId);
+        else next.add(jobId);
+        return next;
+      });
+    } catch (err) {
+      setSaveErrors((prev) => ({
+        ...prev,
+        [jobId]: err instanceof Error ? err.message : "Couldn't update saved job.",
+      }));
+    } finally {
+      savingRef.current.delete(jobId);
+      setSavingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(jobId);
+        return next;
+      });
+    }
+  }
+
 
   // "Only show jobs I qualify for": ids to keep, or null to show every loaded job.
   const [qualifiedIds, setQualifiedIds] = useState<Set<number> | null>(null);
@@ -171,6 +230,8 @@ export default function JobDashboardTab({ user, token }: { user: User; token: st
               Refresh
             </button>
           </div>
+
+          {savedLoadError && <p className="cc-error" role="alert">Couldn't load saved jobs: {savedLoadError}</p>}
 
           {/* Search bar + filters */}
           <div className="cc-job-filters">
@@ -306,7 +367,19 @@ export default function JobDashboardTab({ user, token }: { user: User; token: st
                       >
                         Study with AI
                       </button>
+                      {isSeeker && (
+                        <button
+                          type="button"
+                          className="cc-job-button cc-job-save"
+                          aria-pressed={savedIds.has(job.id)}
+                          disabled={!savedLoaded || Boolean(savedLoadError) || savingIds.has(job.id)}
+                          onClick={() => void toggleSaved(job.id)}
+                        >
+                          {savingIds.has(job.id) ? "Saving…" : savedIds.has(job.id) ? "★ Saved" : "☆ Save"}
+                        </button>
+                      )}
                     </div>
+                    {saveErrors[job.id] && <p className="cc-job-save-error" role="alert">{saveErrors[job.id]}</p>}
 
                     {/* Search only returns open jobs, so every card here can
                         take an application. The controls handle picking a
