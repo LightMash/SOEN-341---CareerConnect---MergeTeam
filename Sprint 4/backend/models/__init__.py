@@ -21,6 +21,7 @@ from .resume_feedback import ResumeFeedback
 from .study_chat import StudyChat, StudyChatMessage
 from .password_reset import PasswordResetCode
 from .cover_letter import CoverLetterTemplate, ApplicationCoverLetter, CoverLetterDraft
+from .saved_job import SavedJob
 
 __all__ = [
     "User",
@@ -37,4 +38,5 @@ __all__ = [
     "CoverLetterTemplate",
     "ApplicationCoverLetter",
     "CoverLetterDraft",
+    "SavedJob",
 ]
